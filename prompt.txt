@@ -1,0 +1,102 @@
+PROMPT 1: Create Playwright Python Scraper
+===========================================
+
+Create a Playwright Python scraper (scraper.py) with these specs:
+
+CONTEXT: I've inspected https://ekantipur.com using DevTools. Here are the exact selectors:
+
+CARTOON (from homepage):
+- Navigate to https://ekantipur.com
+- Wait for: div.cartoon-section
+- Extract image: div.cartoon-img img → src attribute
+- Extract caption: p.cartoon-caption → text (format: "Title - Author", split by " - ")
+
+ENTERTAINMENT (from /entertainment page):
+- Navigate to https://ekantipur.com/entertainment  
+- Wait for: article.normal
+- Get first 5 articles
+- From each article extract:
+  * title: h2 a → text
+  * image_url: div.image img → src attribute
+  * author: div.author a → text (use null if element not found)
+  * category: hardcode as "मनोरञ्जन"
+
+REQUIREMENTS:
+- Use Playwright sync_api
+- Set headless=False for debugging
+- Wait for networkidle after navigation
+- Handle missing author elements safely (check if element exists before accessing)
+- Save to output.json with ensure_ascii=False and indent=2
+- Add try/except for robust error handling
+
+OUTPUT STRUCTURE:
+{
+  "entertainment_news": [
+    {"title": "", "image_url": "", "category": "मनोरञ्जन", "author": ""}
+  ],
+  "cartoon_of_the_day": {
+    "title": "", "image_url": "", "author": ""
+  }
+}
+
+
+# Navigation
+page.goto("https://example.com")
+page.click("a.nav-link")
+# Waiting for elements
+page.wait_for_selector(".article-card")
+page.wait_for_load_state("networkidle")
+# Selecting elements
+elements = page.query_selector_all(".news-item") # Multiple elements
+element = page.query_selector(".single-item") # Single element
+# Extracting data from single element
+text = element.text_content()
+href = element.get_attribute("href")
+src = element.query_selector("img").get_attribute("src")
+# Looping through elements
+cards = page.query_selector_all(".news-card")
+for card in cards:
+title = card.query_selector("h2").text_content()
+image = card.query_selector("img").get_attribute("src")
+# Handling missing elements safely
+author_el = card.query_selector(".author")
+author_name = author_el.text_content() if author_el else None
+# Using locators (recommended approach)
+page.locator(".news-card").first.click()
+titles = page.locator(".news-card h2").all_text_contents()
+
+aslo some code that would help
+
+
+PROMPT 2: Add Debugging to Cartoon Extraction
+==============================================
+
+The cartoon extraction is returning null values. Looking at the DevTools screenshot, the cartoon section exists on the homepage.
+
+Add debugging to the scrape_cartoon function:
+
+1. After navigating to homepage, add:
+   - page.screenshot(path="homepage_debug.png")
+   - Print if cartoon section exists: print(f"Cartoon section found: {page.query_selector('div.cartoon-section') is not None}")
+
+2. Try alternative selectors:
+   - Check if it's in an iframe or different container
+   - Try: div.cartoon-img (without parent div.cartoon-section)
+   - Try: p.cartoon-caption directly
+   - Print the HTML of the area: print(page.query_selector("div.cartoon-section").inner_html() if page.query_selector("div.cartoon-section") else "NOT FOUND")
+
+3. Add wait time:
+   - After goto, add: page.wait_for_timeout(3000)
+   - Or wait for specific element: page.wait_for_selector("div.cartoon-img img", timeout=10000)
+
+4. Check if cartoon is loaded via JavaScript:
+   - Try scrolling: page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+   - Wait for network to be idle: wait_until="networkidle"
+
+Update the scrape_cartoon function with these debugging steps.
+
+
+PROMPT 3: Fix Homepage Timeout Issue
+=====================================
+
+The homepage times out with networkidle. Change to domcontentloaded and add explicit wait for cartoon section.
